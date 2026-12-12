@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tanz der Buchstaben</title>
+<style>
+html,body{margin:0;height:100%;background:#06050f;color:#eee;font-family:Georgia,'Noto Serif','DejaVu Serif',serif;overflow:hidden}
+#c{position:fixed;inset:0}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 18px;font-size:13px;letter-spacing:.12em;z-index:5}
+#hud button{padding:4px 10px;font-size:12px;margin-left:6px}
+#L{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(58vh,58vw);font-weight:800;opacity:.13;pointer-events:none}
+#L.pop{animation:pop .9s ease-out}
+@keyframes pop{from{transform:scale(1.6);opacity:.5}to{transform:scale(1);opacity:.13}}
+#T{position:fixed;top:52px;left:6vw;right:6vw;text-align:center;pointer-events:none;z-index:3}
+#Q{font-size:clamp(22px,4.2vw,56px);font-weight:800;line-height:1.2;color:#f4efe3;text-shadow:0 0 28px #ffb70066}
+#Q span{display:inline-block;margin:0 .18em;animation:w .9s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes w{from{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.2)}to{opacity:1;transform:none}}
+#E{margin-top:8px;color:#9aa3c4;font-size:clamp(14px,1.8vw,22px)}
+#fl{position:fixed;left:0;right:0;top:36vh;text-align:center;font-size:44px;opacity:0;transition:opacity .5s;pointer-events:none;z-index:4}
+#cam{position:fixed;left:12px;bottom:12px;width:160px;height:120px;border:1px solid #fff3;border-radius:10px;overflow:hidden;background:#000;z-index:6}
+#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);object-fit:cover}
+#cam video{opacity:.55}#st{position:absolute;left:0;right:0;bottom:0;font:10px sans-serif;padding:2px 5px;background:#000b;z-index:2}
+#help{position:fixed;right:12px;bottom:12px;width:250px;font-size:12px;line-height:1.55;background:#0009;padding:8px 10px;border-radius:10px;border:1px solid #fff2;z-index:6}
+#help input{width:100%}#mic{height:4px;background:#fff2;margin:3px 0 6px}#lv{height:100%;width:0;background:#6ee7c8}
+button{font:inherit;background:#1b1530;color:#eee;border:1px solid #fff4;border-radius:8px;padding:8px 14px;cursor:pointer}button:hover{background:#2c2250}
+#intro{position:fixed;inset:0;background:#06050af2;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px}
+#intro h2{font-size:clamp(26px,4.5vw,50px);font-weight:400;margin:0;letter-spacing:.1em}
+#intro p{max-width:680px;margin:0;line-height:1.6;opacity:.88}
+@media(max-width:800px){#help{display:none}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="L"></div>
+<div id="hud"><span>TANZ DER BUCHSTABEN</span><span id="prog"></span><span><button id="vo">🔊 Stimme</button><button id="pi">🎹 Klavier</button></span></div>
+<div id="T"><div id="Q"></div><div id="E"></div></div>
+<div id="fl"></div>
+<div id="cam"><video id="v" playsinline muted></video><canvas id="m" width="64" height="48"></canvas><div id="st">Kamera aus</div></div>
+<div id="help"><b>Klatschen</b> (Mikro) 1–10 → α…κ<br>Danach Gesten → λ…ω:<br>👉👈 wischen · 🙌 Sprung · ⬇ Hocke · ↔ Arme weit · 🌀 wild · 🧊 Statue<br>
+<span style="opacity:.7">Tasten: Leertaste klatschen, A/D wischen, W Sprung, S Hocke, E weit, R wild, F Statue</span>
+<div id="mic"><div id="lv"></div></div>Mikro-Schwelle (rechts = unempfindlicher)<input id="sens" type="range" min=".03" max=".9" step=".01" value=".25"></div>
+<div id="intro"><h2>24 BUCHSTABEN<br>TANZEN</h2>
+<p>Klatsche zehnmal: jeder Klatscher bringt einen Buchstaben (α bis κ) und ein deutsches Zitat. Danach öffnen Bewegungen vor der Kamera die übrigen vierzehn (λ bis ω). Die Figur tanzt deine Bewegung nach, eine Stimme liest jedes Zitat, und ein endloses Klavier komponiert sich selbst, immer neu, und folgt deinem Tempo.</p>
+<p style="font-size:13px;opacity:.7">Am besten mit Kopfhörern (sonst hört das Mikro das Klavier), in Chrome/Edge direkt aus der Datei geöffnet. Kamera und Mikrofon erlauben.</p>
+<div><button id="go">📷🎤 Start mit Kamera + Mikro</button> <button id="kb">⌨ Nur Tasten/Maus</button></div></div>
+<script>
+const $=s=>document.querySelector(s),pick=a=>a[Math.random()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ri=(a,b)=>a+(Math.random()*(b-a+1)|0);
+const Q=[["α","Der Mensch ist, was er isst.","Feuerbach","Man is what he eats."],["β","Es irrt der Mensch, solang er strebt.","Goethe","Man errs as long as he strives."],["γ","Die Gedanken sind frei.","Volkslied","Thoughts are free."],
+["δ","Habe Mut, dich deines eigenen Verstandes zu bedienen!","Kant","Have the courage to use your own understanding!"],["ε","Was mich nicht umbringt, macht mich stärker.","Nietzsche","What does not kill me makes me stronger."],["ζ","Gott ist nicht tot.","Greek × Deutsch × Greek","God is not dead."],
+["η","Der Mensch ist nur da ganz Mensch, wo er spielt.","Schiller","Man is only fully human where he plays."],["θ","Wo man singt, da lass dich ruhig nieder.","Seume","Where there is singing, settle down in peace."],["ι","Alle Menschen werden Brüder.","Schiller","All people become brothers."],
+["κ","Lieben und Träumen ist Bigamie.","Greek × Deutsch × Greek","To love and to dream is bigamy."],["λ","Die Kunst ist lang, das Leben kurz.","Goethe","Art is long, life is short."],["μ","Mehr Licht!","Goethe, überliefert","More light!"],
+["ν","Wer nichts wagt, der nichts gewinnt.","Sprichwort","Nothing ventured, nothing gained."],["ξ","Man muss etwas Neues machen, um etwas Neues zu sehen.","Lichtenberg","One must make something new in order to see something new."],["ο","Die Welt ist alles, was der Fall ist.","Wittgenstein","The world is everything that is the case."],
+["π","Ich weiß, dass ich nichts weiß.","Sokrates","I know that I know nothing."],["ρ","Kleider machen Leute.","Keller","Clothes make the man."],["σ","Aller Anfang ist schwer.","Sprichwort","Every beginning is hard."],
+["τ","Wer zuletzt lacht, lacht am besten.","Sprichwort","He who laughs last laughs best."],["υ","Übung macht den Meister.","Sprichwort","Practice makes perfect."],["φ","Alles fließt.","Heraklit","Everything flows."],
+["χ","Der Weg ist das Ziel.","Sprichwort","The journey is the destination."],["ψ","Liebe ist für alle da.","Greek × Deutsch × Greek","Love is there for everyone."],["ω","Ende gut, alles gut.","Sprichwort","All's well that ends well."]];
+const hue=i=>(i*137.5)%360,GN={CLAP:'👏 Klatsch!',SWR:'👉 Wisch',SWL:'👈 Wisch',JUMP:'🙌 Sprung',DUCK:'⬇ Hocke',WIDE:'↔ Weit',SHAKE:'🌀 Wirbel',FREEZE:'🧊 Statue'};
+let started=false,claps=0,gcount=0,cur=-1,seen=new Set(),done=false,voiceOn=true,pianoOn=true,parts=[];
+const M={e:0,cx:.5,cy:.5,sp:0,has:false},D={tx:.5,x:.5,h:0,hv:0,ph:0,pose:null,pt:0,pulse:0,hue:200};
+
+/* ---------- PIANO (generative, never repeats) ---------- */
+let ac,master,verb,comp,NB,vol=.7;
+const MODES=[[0,2,4,7,9],[0,2,3,7,9],[0,2,4,6,7,9,11],[0,2,4,5,7,9,10],[0,3,5,7,10],[0,2,3,5,7,8,10],[0,2,4,7,11]];
+const G={pc:9,mode:MODES[0],step:0,bar:0,bpm:70,deg:7,next:0};
+const PART=[[1,1],[2,.45],[3,.22],[4,.12],[5,.07],[6,.04]],mtof=m=>440*2**((m-69)/12);
+const sn=d=>{const n=G.mode.length,o=Math.floor(d/n);return 48+G.pc+o*12+G.mode[((d%n)+n)%n]};
+function audioInit(){ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume();
+ comp=ac.createDynamicsCompressor();master=ac.createGain();master.gain.value=vol;const dry=ac.createGain(),wet=ac.createGain();dry.gain.value=.8;wet.gain.value=.5;
+ verb=ac.createConvolver();const n=ac.sampleRate*3|0,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}verb.buffer=b;
+ master.connect(dry);dry.connect(comp);master.connect(verb);verb.connect(wet);wet.connect(comp);comp.connect(ac.destination);
+ NB=ac.createBuffer(1,ac.sampleRate*.1|0,ac.sampleRate);const nd=NB.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+ G.next=ac.currentTime+.2;setInterval(tick,40)}
+function note(m,t,v=.5,dur=3){if(!ac||m<24||m>105)return;const f=mtof(m),dec=Math.max(.9,dur*(1.5-(m-28)/70));
+ const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.3,t+.005);g.gain.exponentialRampToValueAtTime(.0006,t+dec);g.connect(master);
+ PART.forEach(([k,a],i)=>{const o=ac.createOscillator(),og=ac.createGain();o.frequency.value=f*k*(1+.0003*k*k);og.gain.setValueAtTime(a,t);og.gain.exponentialRampToValueAtTime(.001,t+dec/(1+i*.6));o.connect(og);og.connect(g);o.start(t);o.stop(t+dec+.05)});
+ const nb=ac.createBufferSource();nb.buffer=NB;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=Math.min(8000,f*4);const ng=ac.createGain();ng.gain.setValueAtTime(v*.22,t);ng.gain.exponentialRampToValueAtTime(.001,t+.04);nb.connect(bp);bp.connect(ng);ng.connect(master);nb.start(t);nb.stop(t+.06);
+ setTimeout(()=>{if(parts.length<450)parts.push({x:innerWidth*clamp((m-36)/60,0,1),y:innerHeight*.98,vx:(Math.random()-.5)*20,vy:-innerHeight*(.12+v*.12),g:0,l:2.2,m:2.2,c:(m*13)%360,r:2+v*4})},Math.max(0,(t-ac.currentTime)*1000))}
+function tick(){if(!ac)return;while(G.next<ac.currentTime+.18){stepFn(G.next);G.next+=30/G.bpm}}
+function stepFn(t){const s=G.step++,b=s%8,n=G.mode.length;
+ G.bpm+=(Math.min(150,62+M.e*320+claps*1.5)-G.bpm)*.05;
+ if(b%2==0)setTimeout(()=>{D.pulse=1},Math.max(0,(t-ac.currentTime)*1000));
+ if(b==0){G.bar++;
+  if(G.bar%6==0){G.pc=(G.pc+pick([7,5,7,2,9,3]))%12;if(Math.random()<.5)G.mode=pick(MODES)}
+  G.deg=clamp(G.deg+ri(-3,3),3,n*2);
+  if(G.bar%8!=7){note(sn(-n),t,.6,6);if(Math.random()<.5)note(sn(-n+(n>5?4:3)),t+30/G.bpm*2,.4,5)}}
+ if(b%2==0&&Math.random()<.85&&G.bar%8!=7){const r=pick([0,0,2,3]);note(sn(r+[0,2,4,n][(b/2)%4]),t,.22+Math.random()*.12,3)}
+ const p=.42+Math.min(.45,M.e*3.5);
+ if(G.bar%8!=7&&Math.random()<p){G.deg=clamp(G.deg+pick([-2,-1,-1,0,1,1,2,3,-3,4]),3,Math.round(n*2.3));
+  const v=.3+Math.random()*.35;note(sn(G.deg),t,v,3.5);
+  if(Math.random()<.14)note(sn(G.deg+pick([1,2,-1])),t+15/G.bpm,v*.7,3);if(Math.random()<.08)note(sn(G.deg+n),t,v*.5,4)}}
+function setMusic(i){G.pc=(i*7)%12;G.mode=MODES[i%MODES.length];G.deg=clamp(G.deg,3,G.mode.length*2)}
+function fl(type){if(!ac)return;const t=ac.currentTime+.02,n=G.mode.length,run=(a,b,st,dt,v)=>{let k=0;for(let d=a;st>0?d<=b:d>=b;d+=st,k++)note(sn(d),t+k*dt,v,3)};
+ ({CLAP:()=>{[0,2,4,7,9].forEach((d,k)=>note(sn(d+n),t+k*.05,.6,4));note(sn(n*2+4),t+.3,.5,5)},
+ SWR:()=>run(n-2,n*2,1,.06,.5),SWL:()=>run(n*2,n-2,-1,.06,.5),
+ JUMP:()=>[n*2,n*2+2,n*2+4,n*3].forEach((d,k)=>note(sn(d),t+k*.07,.55,3)),
+ DUCK:()=>[-n,-n+4,-n-3].forEach((d,k)=>note(sn(d),t+k*.18,.8,6)),
+ WIDE:()=>[-n,0,4,n,n+2,n+4,2*n].forEach(d=>note(sn(d),t+Math.random()*.08,.5,6)),
+ SHAKE:()=>{for(let k=0;k<14;k++)note(sn(n+(k%2?2:0)+(k>7?2:0)),t+k*.055,.45,1.5)},
+ FREEZE:()=>[0,2,4,n,n+4].forEach((d,k)=>note(sn(d+n),t+k*.02,.3,9))}[type]||(()=>{}))()}
+
+/* ---------- VOICE ---------- */
+let deV;function pv(){const v=window.speechSynthesis?speechSynthesis.getVoices():[];deV=v.find(x=>/^de/i.test(x.lang)&&/google|neural|natural|anna|katja|conrad/i.test(x.name))||v.find(x=>/^de/i.test(x.lang))}
+if(window.speechSynthesis){speechSynthesis.onvoiceschanged=pv;pv()}
+function say(txt){if(!voiceOn||!window.speechSynthesis)return;speechSynthesis.cancel();setTimeout(()=>{const u=new SpeechSynthesisUtterance(txt);u.lang='de-DE';if(deV)u.voice=deV;u.rate=.9;
+ u.onstart=()=>master&&master.gain.setTargetAtTime(vol*.45,ac.currentTime,.1);u.onend=u.onerror=()=>master&&master.gain.setTargetAtTime(vol,ac.currentTime,.4);speechSynthesis.speak(u)},60)}
+$('#vo').onclick=e=>{voiceOn=!voiceOn;e.target.style.opacity=voiceOn?1:.4;if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel()};
+$('#pi').onclick=e=>{pianoOn=!pianoOn;vol=pianoOn?.7:0;e.target.style.opacity=pianoOn?1:.4;master&&master.gain.setTargetAtTime(vol,ac.currentTime,.1)};
+
+/* ---------- GAME LOGIC ---------- */
+function prog(){$('#prog').textContent=`👏 ${Math.min(claps,10)}/10 · ✦ ${gcount}/14 · Zitate ${seen.size}/24`}
+function msg(t){const f=$('#fl');f.textContent=t;f.style.opacity=1;clearTimeout(msg.t);msg.t=setTimeout(()=>f.style.opacity=0,900)}
+function show(i){cur=i;seen.add(i);const[g,de,who,en]=Q[i];D.hue=hue(i);const L=$('#L');L.textContent=g;L.style.color=`hsl(${D.hue} 95% 68%)`;L.classList.remove('pop');void L.offsetWidth;L.classList.add('pop');
+ $('#Q').innerHTML=de.split(' ').map((w,k)=>`<span style="animation-delay:${k*.14}s;--dx:${(Math.random()*60-30)|0}vw;--dy:${(Math.random()*40-20)|0}vh;--r:${(Math.random()*180-90)|0}deg">${w}</span>`).join(' ');
+ $('#E').textContent=en+' — '+who;prog();setMusic(i);say(de+' — '+who);burst(40,innerWidth*(.1+.8*D.x),innerHeight*.55,D.hue,320);
+ if(seen.size==24&&!done){done=true;setTimeout(()=>{msg('✦ Das Alphabet ist vollständig ✦');say('Das Alphabet ist vollständig.');for(let k=0;k<8;k++)setTimeout(()=>burst(50,Math.random()*innerWidth,Math.random()*innerHeight*.6,Math.random()*360,380),k*300)},5500)}}
+function clap(){if(!started)return;claps++;D.pose='CLAP';D.pt=.8;fl('CLAP');msg(claps<=10?`👏 ${claps}/10`:'👏');burst(18,innerWidth*(.1+.8*D.x),innerHeight*.5,D.hue,260);if(claps<=10)show(claps-1);else prog()}
+function gesture(t){if(!started)return;D.pose=t;D.pt=.9;if(t=='JUMP'){D.hv=13}if(t=='SWR')D.tx=Math.min(1,D.tx+.2);if(t=='SWL')D.tx=Math.max(0,D.tx-.2);
+ fl(t);msg(GN[t]);burst(22,innerWidth*(.1+.8*D.x),innerHeight*.55,(D.hue+60)%360,300);
+ if(claps>=10){if(gcount<14){show(10+gcount);gcount++}else show(Math.random()*24|0)}else msg(`${GN[t]} · erst ${10-claps}× klatschen`)}
+const gl={};let gAny=0;function g(t,force){const n=performance.now();if(!force&&(n-(gl[t]||0)<1400||n-gAny<650))return;gl[t]=gAny=n;gesture(t)}
+const KM={' ':'CLAP',a:'SWL',arrowleft:'SWL',d:'SWR',arrowright:'SWR',w:'JUMP',arrowup:'JUMP',s:'DUCK',arrowdown:'DUCK',e:'WIDE',r:'SHAKE',f:'FREEZE'};
+addEventListener('keydown',e=>{const k=KM[e.key.toLowerCase()];if(!k||e.repeat||!started)return;e.preventDefault();k=='CLAP'?clap():g(k,true)});
+addEventListener('pointerdown',e=>{if(started&&!e.target.closest('button,input,#intro'))clap()});
+
+/* ---------- CAMERA MOTION + MIC CLAPS ---------- */
+const vid=$('#v'),oc=document.createElement('canvas');oc.width=64;oc.height=48;const ox=oc.getContext('2d',{willReadFrequently:true}),mc=$('#m').getContext('2d'),mimg=mc.createImageData(64,48);
+let camOn=false,prev=null,lastVT=-1,hist=[],act=0,was=false,an=null,buf=new Float32Array(1024),avg=0,lastC=0;
+function status(t,bad){const s=$('#st');s.textContent=t;s.style.color=bad?'#ff8a8a':'#6ee7c8'}
+async function gum(c){try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){console.warn(e);return {err:e}}}
+async function startMedia(){
+ if(!navigator.mediaDevices){status('keine Kamera-API (Datei lokal öffnen)',1);return}
+ const A={echoCancellation:true,noiseSuppression:false,autoGainControl:false},V={width:320,height:240,facingMode:'user'};
+ let st=await gum({video:V,audio:A});let vs=null,as=null;
+ if(st.err){const v=await gum({video:V});if(!v.err)vs=v;const a=await gum({audio:A});if(!a.err)as=a;if(!vs&&!as){status((self!==top?'Vorschau-Rahmen blockiert Kamera: ':'')+st.err.name+' → Tasten/Maus',1);return}}
+ else{vs=st;as=st}
+ if(vs&&vs.getVideoTracks().length){vid.srcObject=new MediaStream(vs.getVideoTracks());try{await vid.play();camOn=true}catch(e){}}
+ if(as&&as.getAudioTracks().length){const src=ac.createMediaStreamSource(new MediaStream(as.getAudioTracks())),hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=1200;an=ac.createAnalyser();an.fftSize=1024;src.connect(hp);hp.connect(an)}
+ status((camOn?'📷 Bewegung ':'')+(an?'🎤 Klatschen':'')+(camOn&&an?'':' (Rest per Tasten)'))}
+function micStep(now){if(!an)return;an.getFloatTimeDomainData(buf);let p=0;for(let i=0;i<buf.length;i++){const a=Math.abs(buf[i]);if(a>p)p=a}
+ $('#lv').style.width=Math.min(100,p*150)+'%';const thr=Math.max(+$('#sens').value,avg*3.5);
+ if(p>thr&&now-lastC>280){lastC=now;clap()}else avg=avg*.985+p*.015}
+function motionStep(now){if(!camOn||vid.readyState<2||vid.currentTime===lastVT)return;lastVT=vid.currentTime;
+ ox.drawImage(vid,0,0,64,48);const d=ox.getImageData(0,0,64,48).data,cu=new Uint8Array(3072);let n=0,sx=0,sy=0,sxx=0;
+ for(let p=0,i=0;p<3072;p++,i+=4){const gr=(d[i]+d[i+1]*2+d[i+2])>>2;cu[p]=gr;let on=0;
+  if(prev&&Math.abs(gr-prev[p])>26){on=1;const px=63-(p&63);n++;sx+=px;sy+=p>>6;sxx+=px*px}
+  const q=p*4;mimg.data[q]=110;mimg.data[q+1]=231;mimg.data[q+2]=200;mimg.data[q+3]=on?255:0}
+ prev=cu;mc.putImageData(mimg,0,0);M.e=M.e*.65+(n/3072)*.35;
+ if(n>20){const mean=sx/n;M.cx=mean/63;M.cy=sy/n/47;M.sp=Math.sqrt(Math.max(0,sxx/n-mean*mean))/63;M.has=true;if(M.e>.012)D.tx=M.cx}else M.has=false;
+ hist.push([now,M.cx,M.cy,M.e,M.sp,M.has]);while(hist.length&&now-hist[0][0]>450)hist.shift();
+ const o=hist[0];if(hist.length>5&&M.has&&o[5]&&M.e>.015&&o[3]>.01){const dx=M.cx-o[1],dy=M.cy-o[2];
+  if(dx>.24)g('SWR');else if(dx<-.24)g('SWL');else if(dy<-.22)g('JUMP');else if(dy>.22)g('DUCK')}
+ if(M.sp>.27&&M.e>.07)g('WIDE');if(M.e>.3)g('SHAKE');
+ if(M.e>.06){act=now;was=true}else if(was&&M.e<.012&&now-act>1300){was=false;g('FREEZE')}}
+
+/* ---------- DANCER + VISUALS ---------- */
+const cv=$('#c'),x=cv.getContext('2d');let W,H;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}addEventListener('resize',rs);rs();
+function burst(n,px,py,h,sp){for(let i=0;i<n;i++){const a=Math.random()*6.283,v=sp*(.3+Math.random());parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80,g:300,l:1.2,m:1.2,c:(h+Math.random()*50)%360,r:2+Math.random()*3})}}
+const an2=(a,l)=>[Math.sin(a)*l,Math.cos(a)*l];
+function limb(x0,y0,a1,l1,a2,l2){const[dx,dy]=an2(a1,l1),ex=x0+dx,ey=y0+dy,[fx,fy]=an2(a2,l2);x.beginPath();x.moveTo(x0,y0);x.lineTo(ex,ey);x.lineTo(ex+fx,ey+fy);x.stroke()}
+function dancer(t,dt){const s=Math.min(W*.07,H*.075);
+ if(!camOn)D.tx=.5+Math.sin(t*.0004)*.28;
+ D.x+=(D.tx-D.x)*Math.min(1,dt*5);D.ph+=dt*(G.bpm/60)*Math.PI;D.pulse*=Math.pow(.02,dt);
+ const A=.35+Math.min(1.3,M.e*7)+D.pulse*.25,ph=D.ph;
+ D.h+=D.hv*dt;D.hv-=30*dt;if(D.h<0){D.h=0;D.hv=0}D.pt=Math.max(0,D.pt-dt);const k=Math.min(1,D.pt*3),P=D.pose;
+ let tilt=Math.sin(ph*.5)*.12*A+(P=='SWR'?.35*k:P=='SWL'?-.35*k:0),squat=P=='DUCK'?1.4*k:0;
+ const X=W*(.1+.8*D.x),Y=H*.74-(Math.abs(Math.sin(ph))*.35*(.4+A)+D.h+0)*s+squat*s;
+ const nx=X+Math.sin(tilt)*2.4*s,ny=Y-Math.cos(tilt)*2.4*s,col=`hsl(${D.hue} 95% 68%)`;
+ let aL=-(.6+.9*A*(.5+.5*Math.sin(ph))),aR=.6+.9*A*(.5+.5*Math.sin(ph+1.7)),fL=aL+Math.sin(ph*2)*.9,fR=aR-Math.sin(ph*2+1.7)*.9;
+ const mix=(a,b)=>a+(b-a)*k;
+ if(P=='WIDE'){aL=mix(aL,-1.57);aR=mix(aR,1.57);fL=mix(fL,-1.57);fR=mix(fR,1.57)}
+ else if(P=='JUMP'){aL=mix(aL,-2.7);aR=mix(aR,2.7);fL=mix(fL,-2.9);fR=mix(fR,2.9)}
+ else if(P=='CLAP'){aL=mix(aL,-.9);aR=mix(aR,.9);fL=mix(fL,.9);fR=mix(fR,-.9)}
+ else if(P=='FREEZE'){aL=mix(aL,-2.5);aR=mix(aR,2.5);fL=mix(fL,-3);fR=mix(fR,3)}
+ else if(P=='SWR'||P=='SWL'){const sg=P=='SWR'?1:-1;aL=mix(aL,sg*1.4);aR=mix(aR,sg*1.4);fL=mix(fL,sg*1.5);fR=mix(fR,sg*1.5)}
+ let lL=-(.12+.22*A*Math.max(0,Math.sin(ph))),lR=.12+.22*A*Math.max(0,-Math.sin(ph));
+ if(P=='DUCK'){lL=mix(lL,-.95);lR=mix(lR,.95)}
+ // orbiting letters
+ const sl=[...seen],cy0=Y-1.3*s;sl.forEach((q,j)=>{const a=t*.0006+j*6.283/Math.max(6,sl.length),r=s*(4.6+(q==cur?.6:0));
+  x.font=`${(q==cur?1.7:.95)*s}px Georgia`;x.textAlign='center';x.textBaseline='middle';x.fillStyle=`hsla(${hue(q)},95%,70%,${q==cur?1:.75})`;x.fillText(Q[q][0],X+Math.cos(a)*r*1.3,cy0+Math.sin(a)*r*.62)});
+ x.save();x.lineCap=x.lineJoin='round';x.lineWidth=s*.34;x.strokeStyle=col;x.shadowColor=col;x.shadowBlur=22+D.pulse*20;
+ x.beginPath();x.moveTo(X,Y);x.lineTo(nx,ny);x.stroke();
+ limb(nx,ny,aL,1.25*s,fL,1.15*s);limb(nx,ny,aR,1.25*s,fR,1.15*s);
+ limb(X,Y,lL,1.3*s,lL*(squat?-.7:.4),1.3*s);limb(X,Y,lR,1.3*s,lR*(squat?-.7:.4),1.3*s);
+ x.beginPath();x.arc(nx+Math.sin(tilt)*.9*s,ny-Math.cos(tilt)*.9*s,.62*s*(1+D.pulse*.08),0,6.283);x.stroke();x.restore();
+ x.fillStyle='rgba(255,255,255,.07)';x.beginPath();x.ellipse(X,H*.74+2.6*s+s*.1,s*(1.8-D.h*.08),s*.25,0,0,6.283);x.fill()}
+let last=performance.now();
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;micStep(now);motionStep(now);
+ x.fillStyle='rgba(6,5,16,.2)';x.fillRect(0,0,W,H);dancer(now,dt);
+ parts=parts.filter(p=>(p.l-=dt)>0);parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.g*dt;x.fillStyle=`hsla(${p.c},95%,70%,${p.l/p.m})`;x.beginPath();x.arc(p.x,p.y,p.r,0,6.283);x.fill()})}
+requestAnimationFrame(frame);prog();
+
+/* ---------- START ---------- */
+function begin(){$('#intro').style.display='none';audioInit();started=true;say('Los geht\u2019s. Klatsche zehnmal.')}
+$('#go').onclick=async()=>{begin();await startMedia()};$('#kb').onclick=()=>{begin();status('Tasten/Maus-Modus')};
+</script></body></html>
